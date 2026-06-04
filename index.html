@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Hedrén Inheritance</title>
+    <style>
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background-color: #111827;
+            color: #e5e7eb;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+        #game-container {
+            max-width: 650px;
+            width: 100%;
+            background-color: #1f2937;
+            padding: 35px;
+            border-radius: 8px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+            border: 1px solid #374151;
+        }
+        #story-text {
+            font-size: 1.1rem;
+            line-height: 1.7;
+            margin-bottom: 30px;
+            white-space: pre-line;
+        }
+        .choice-btn {
+            display: block;
+            width: 100%;
+            background-color: #1e3a8a;
+            color: #f3f4f6;
+            border: 1px solid #3b82f6;
+            padding: 14px;
+            margin-bottom: 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            text-align: left;
+            font-size: 1rem;
+            transition: all 0.2s;
+        }
+        .choice-btn:hover {
+            background-color: #2563eb;
+            color: white;
+            border-color: #60a5fa;
+        }
+        #case-file {
+            margin-top: 35px;
+            padding-top: 20px;
+            border-top: 2px dashed #4b5563;
+            font-size: 0.9rem;
+            color: #9ca3af;
+            letter-spacing: 0.5px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="story-text">Loading case file...</div>
+    <div id="choices-container"></div>
+    <div id="case-file">Evidence Collected: None</div>
+</div>
+
+<script>
+    const storyData = {
+        start: {
+            text: "CASE FILE: Gunnar Hedrén.\nFound dead in his locked study last night. The medical examiner notes a faint scent of bitter almonds on his lips—cyanide poisoning.\n\nYou stand in the manor foyer. Where do you begin your investigation?",
+            choices: [
+                { text: "Examine the crime scene (Gunnar's Study)", nextNode: "study" },
+                { text: "Interview his grieving wife, Signe Hedrén", nextNode: "interview_signe" }
+            ]
+        },
+        study: {
+            text: "Gunnar's study is immaculate except for a spilled glass of whiskey on his desk. Looking closer, you spot a torn paper scrap caught in the desk drawer mechanism.",
+            choices: [
+                { text: "Collect the torn paper scrap", nextNode: "take_scrap" },
+                { text: "Inspect the desktop and whiskey glass", nextNode: "inspect_glass" },
+                { text: "Go speak with Signe Hedrén", nextNode: "interview_signe" }
+            ]
+        },
+        take_scrap: {
+            text: "You extract the scrap. It is a fragment of a medical prescription for arsenic-based pest control, made out to 'S. Hedrén'. This is highly suspicious.",
+            inventoryAdd: "Torn Prescription Fragment",
+            choices: [
+                { text: "Inspect the desktop and whiskey glass", nextNode: "inspect_glass" },
+                { text: "Go confront or interview Signe", nextNode: "interview_signe" }
+            ]
+        },
+        inspect_glass: {
+            text: "The whiskey glass leaves a sticky white residue on the mahogany wood. Testing the powder reveals it wasn't sugar—it's pure pharmaceutical grade poison.",
+            inventoryAdd: "Poisoned Glass Residue",
+            choices: [
+                { text: "Check the desk drawer for other clues", nextNode: "take_scrap" },
+                { text: "Go talk to Signe Hedrén", nextNode: "interview_signe" }
+            ]
+        },
+        interview_signe: {
+            text: "Signe Hedrén sits in the drawing room, wrapped in a black silk shawl. She dabs away dry tears.\n\n'Gunnar had so many corporate enemies,' she sighs. 'Someone must have slipped past the guards to poison his nightcap.'",
+            choices: [
+                { text: "Ask about Gunnar's health", nextNode: "signe_health" },
+                { text: "Present the Torn Prescription Fragment", nextNode: "confront_prescription", requiredItem: "Torn Prescription Fragment" },
+                { text: "Present both the Prescription and the Glass Residue", nextNode: "solve_case", requiredItem: "Poisoned Glass Residue" }
+            ]
+        },
+        signe_health: {
+            text: "'He was perfectly healthy,' Signe claims smoothly. 'Though he complained his drinks tasted oddly bitter lately. I told him it was just stress.'\n\nYou need hard physical proof linking her to the substance to break her alibi.",
+            choices: [
+                { text: "Return to the study to search for hard evidence", nextNode: "study" }
+            ]
+        },
+        confront_prescription: {
+            text: "You show her the 'S. Hedrén' prescription scrap. Her eyes narrow for a split second.\n\n'Oh, that? For the garden greenhouse pests,' she says quickly. 'Gunnar must have filed it away for me. This proves nothing.'\n\nYou need to connect this specific poison directly to the drink he consumed.",
+            choices: [
+                { text: "Return to the study and analyze the crime scene fully", nextNode: "study" }
+            ]
+        },
+        solve_case: {
+            text: "You lay down the prescription fragment alongside the toxic chemical match from his drink. Signe's composed mask completely shatters.\n\n'He was going to divorce me and leave me with nothing!' she snarls, dropping all pretense. 'I poured it into his decanter myself. He drank every drop.'\n\nCASE CLOSED: Signe Hedrén murdered her husband, Gunnar. You handcuff the killer.",
+            choices: [
+                { text: "Replay the Investigation", nextNode: "start", resetGame: true }
+            ]
+        }
+    };
+
+    let currentState = "start";
+    let inventory = [];
+
+    function renderNode(nodeKey) {
+        const node = storyData[nodeKey];
+        currentState = nodeKey;
+
+        if (node.resetGame) {
+            inventory = [];
+        }
+
+        if (node.inventoryAdd && !inventory.includes(node.inventoryAdd)) {
+            inventory.push(node.inventoryAdd);
+        }
+
+        document.getElementById('story-text').innerText = node.text;
+        document.getElementById('case-file').innerText = `Evidence Collected: ${inventory.length > 0 ? inventory.join(' | ') : 'None'}`;
+
+        const choicesContainer = document.getElementById('choices-container');
+        choicesContainer.innerHTML = '';
+
+        node.choices.forEach(choice => {
+            if (choice.requiredItem && !inventory.includes(choice.requiredItem)) {
+                return; 
+            }
+
+            const button = document.createElement('button');
+            button.innerText = choice.text;
+            button.className = 'choice-btn';
+            button.onclick = () => renderNode(choice.nextNode);
+            choicesContainer.appendChild(button);
+        });
+    }
+
+    renderNode('start');
+</script>
+
+</body>
+</html>
